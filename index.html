@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Rayhan Pro | Multi-Modal AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --bg: #0e0e10; --card: #1c1c1f; --accent: #3b82f6; }
+        body { background-color: var(--bg); color: #e5e7eb; font-family: 'Inter', sans-serif; overflow: hidden; }
+        .sidebar { background-color: #161618; width: 260px; transition: 0.3s; }
+        .main-chat { background: radial-gradient(circle at center, #1a1a1d 0%, #0e0e10 100%); }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .user-msg { background: #37393b; padding: 12px 18px; border-radius: 20px; max-width: 80% ; align-self: flex-end; margin-bottom: 10px; }
+        .ai-msg { margin-bottom: 25px; line-height: 1.7; align-self: flex-start; max-width: 90%; }
+        .pulse-red { animation: pulse-red 1.5s infinite; color: #ef4444 !important; }
+        @keyframes pulse-red { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        #camera-preview { width: 200px; height: 150px; border-radius: 12px; display: none; object-fit: cover; border: 2px solid var(--accent); position: fixed; top: 80px; right: 100px; z-index: 100; }
+        #chat-box::-webkit-scrollbar { width: 6px; }
+        #chat-box::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+    </style>
+</head>
+<body class="flex h-screen">
+
+    <aside class="sidebar flex flex-col p-4 border-r border-gray-800">
+        <h2 class="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent mb-8">Gemini Rayhan</h2>
+        
+        <button onclick="location.reload()" class="flex items-center gap-3 glass p-3 rounded-xl mb-6 hover:bg-white/10 transition w-full text-left">
+            <i class="fa fa-plus-circle text-blue-400"></i> New Chat
+        </button>
+
+        <nav class="flex-1 space-y-3">
+            <div class="text-[10px] text-gray-500 uppercase tracking-widest px-2">Modes</div>
+            <button onclick="setModel('google/gemini-2.0-flash-exp:free')" class="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-800 transition">
+                <i class="fa fa-bolt text-yellow-500"></i> Fast Mode
+            </button>
+            <button onclick="setModel('anthropic/claude-3.5-sonnet')" class="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-800 transition">
+                <i class="fa fa-brain text-purple-400"></i> Pro Mode
+            </button>
+            <button onclick="alert('App Builder Activated! Describe your app.')" class="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-800 transition">
+                <i class="fa fa-code text-green-400"></i> App Builder AI
+            </button>
+
+            <div class="text-[10px] text-gray-500 uppercase tracking-widest px-2 mt-6">System Language</div>
+            <select id="lang-select" class="w-full bg-transparent border border-gray-700 p-2 rounded-lg outline-none text-sm">
+                <option value="bn" class="bg-gray-900">Bengali</option>
+                <option value="en" class="bg-gray-900">English</option>
+                <option value="hi" class="bg-gray-900">Hindi</option>
+            </select>
+        </nav>
+
+        <button onclick="toggleSettings()" class="mt-auto flex items-center gap-3 p-3 hover:bg-gray-800 rounded-lg">
+            <i class="fa fa-cog"></i> Settings
+        </button>
+    </aside>
+
+    <main class="flex-1 flex flex-col main-chat relative">
+        
+        <header class="p-4 flex justify-between items-center glass border-b border-white/5">
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                    <span id="date-display" class="text-xs text-gray-400 font-mono"></span>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="startScreenShare()" class="hover:text-blue-400 transition" title="Screen Share"><i class="fa fa-desktop"></i></button>
+                <button onclick="toggleCamera()" class="hover:text-blue-400 transition" title="Camera"><i class="fa fa-camera"></i></button>
+            </div>
+        </header>
+
+        <video id="camera-preview" autoplay playsinline></video>
+
+        <div id="chat-box" class="flex-1 overflow-y-auto p-6 flex flex-col">
+            <div id="welcome-screen" class="max-w-3xl mx-auto text-center py-20">
+                <h1 class="text-6xl font-bold mb-4 tracking-tight">হ্যালো, রায়হান</h1>
+                <p class="text-gray-400 text-lg">আমি আপনার পার্সোনাল এআই। আজ আপনাকে কিভাবে সাহায্য করতে পারি?</p>
+            </div>
+        </div>
+
+        <div id="progress-container" class="hidden px-6">
+            <div class="text-xs text-blue-400 mb-1 flex justify-between">
+                <span id="work-status">AI working on it...</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="h-1 w-full bg-gray-800 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div class="p-6">
+            <div class="max-w-4xl mx-auto relative glass rounded-[28px] p-2 flex items-end shadow-2xl">
+                <label class="p-4 cursor-pointer hover:bg-white/5 rounded-full">
+                    <i class="fa fa-plus text-gray-400"></i>
+                    <input type="file" id="file-input" class="hidden" accept="image/*">
+                </label>
+                
+                <textarea id="user-input" rows="1" placeholder="Ask Gemini Rayhan..." class="flex-1 bg-transparent border-none outline-none py-4 px-2 text-lg resize-none max-h-40 overflow-y-auto"></textarea>
+
+                <div class="flex items-center gap-2 p-2">
+                    <button id="voice-btn" class="p-3 text-gray-400 hover:text-white"><i class="fa fa-microphone text-xl"></i></button>
+                    <button id="send-btn" class="p-3 bg-blue-600 rounded-full hover:bg-blue-500 transition shadow-lg">
+                        <i class="fa fa-paper-plane text-white"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="text-center text-[10px] text-gray-600 mt-3">Gemini Rayhan Pro | Connected to OpenRouter Cloud</p>
+        </div>
+    </main>
+
+    <div class="w-16 border-l border-gray-800 flex flex-col items-center py-10 gap-8 glass">
+        <div class="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center animate-pulse">
+            <i class="fa fa-wave-square text-xs"></i>
+        </div>
+        <button id="mute-btn" class="text-gray-500 hover:text-white"><i class="fa fa-volume-up"></i></button>
+        <div class="flex-1 w-1 bg-gray-800 rounded-full relative">
+            <div class="absolute bottom-0 w-full bg-blue-500 rounded-full" style="height: 40%"></div>
+        </div>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 bg-black/90 z-[200] hidden items-center justify-center p-4">
+        <div class="bg-[#1c1c1f] p-8 rounded-3xl w-full max-w-md border border-white/10">
+            <h2 class="text-2xl font-bold mb-6 flex items-center gap-2"><i class="fa fa-key text-blue-500"></i> Setup API</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-xs text-gray-500 block mb-1">OPENROUTER API KEY</label>
+                    <input id="api-key" type="password" placeholder="sk-or-v1-..." class="w-full p-4 bg-black/40 border border-gray-800 rounded-xl outline-none focus:border-blue-500 transition">
+                </div>
+                <div>
+                    <label class="text-xs text-gray-500 block mb-1">DEFAULT MODEL</label>
+                    <input id="model-name" type="text" placeholder="google/gemini-2.0-flash-exp:free" class="w-full p-4 bg-black/40 border border-gray-800 rounded-xl outline-none">
+                </div>
+            </div>
+            <div class="flex gap-4 mt-8">
+                <button onclick="toggleSettings()" class="flex-1 p-4 text-gray-400 font-medium">Cancel</button>
+                <button onclick="saveSettings()" class="flex-1 p-4 bg-blue-600 rounded-2xl font-bold hover:bg-blue-500">Save & Connect</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        const chatBox = document.getElementById('chat-box');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const welcomeScreen = document.getElementById('welcome-screen');
+        
+        let API_KEY = localStorage.getItem('rayhan_api_key') || '';
+        let MODEL = localStorage.getItem('rayhan_model') || 'google/gemini-2.0-flash-exp:free';
+
+        // 1. Time Update
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('date-display').innerText = now.toLocaleString('bn-BD', { weekday: 'long', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        setInterval(updateTime, 1000); updateTime();
+
+        // 2. Settings Management
+        function toggleSettings() {
+            document.getElementById('settings-modal').classList.toggle('hidden');
+            document.getElementById('settings-modal').classList.toggle('flex');
+            document.getElementById('api-key').value = API_KEY;
+            document.getElementById('model-name').value = MODEL;
+        }
+
+        function saveSettings() {
+            API_KEY = document.getElementById('api-key').value;
+            MODEL = document.getElementById('model-name').value;
+            localStorage.setItem('rayhan_api_key', API_KEY);
+            localStorage.setItem('rayhan_model', MODEL);
+            toggleSettings();
+            alert("Rayhan AI Updated!");
+        }
+
+        function setModel(m) {
+            MODEL = m;
+            localStorage.setItem('rayhan_model', m);
+            alert("Model switched to: " + m);
+        }
+
+        // 3. Main Message Function
+        async function handleSendMessage() {
+            const text = userInput.value.trim();
+            if (!text && !document.getElementById('file-input').files[0]) return;
+            if (!API_KEY) return toggleSettings();
+
+            welcomeScreen.style.display = 'none';
+            appendMessage('user', text);
+            userInput.value = '';
+            userInput.style.height = 'auto';
+
+            // Show Progress
+            const progressContainer = document.getElementById('progress-container');
+            const progressBar = document.getElementById('progress-bar');
+            progressContainer.classList.remove('hidden');
+            progressBar.style.width = '30%';
+
+            try {
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${API_KEY}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        "model": MODEL,
+                        "messages": [
+                            { "role": "system", "content": `You are Gemini Rayhan, a helpful AI. Respond in ${document.getElementById('lang-select').value} language.` },
+                            { "role": "user", "content": text }
+                        ]
+                    })
+                });
+
+                progressBar.style.width = '70%';
+                const data = await response.json();
+                progressBar.style.width = '100%';
+                
+                const aiText = data.choices[0].message.content;
+                appendMessage('ai', aiText);
+
+            } catch (err) {
+                appendMessage('ai', "Error: API কানেকশনে সমস্যা হচ্ছে। দয়া করে কী (Key) চেক করুন।");
+            } finally {
+                setTimeout(() => progressContainer.classList.add('hidden'), 500);
+            }
+        }
+
+        function appendMessage(role, content) {
+            const div = document.createElement('div');
+            div.className = role === 'user' ? 'user-msg' : 'ai-msg flex gap-4';
+            
+            if (role === 'user') {
+                div.innerText = content;
+            } else {
+                div.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-blue-600 flex-shrink-0 flex items-center justify-center text-[10px]"><i class="fa fa-robot"></i></div>
+                    <div class="prose prose-invert text-gray-200">${content.replace(/\n/g, '<br>')}</div>
+                `;
+            }
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // 4. Voice Mode
+        const voiceBtn = document.getElementById('voice-btn');
+        const recognition = window.SpeechRecognition || window.webkitSpeechRecognition ? new (window.SpeechRecognition || window.webkitSpeechRecognition)() : null;
+
+        if (recognition) {
+            recognition.lang = 'bn-BD';
+            recognition.onresult = (e) => {
+                userInput.value = e.results[0][0].transcript;
+                handleSendMessage(); // সরাসরি পাঠিয়ে দিবে
+            };
+            recognition.onstart = () => voiceBtn.classList.add('pulse-red');
+            recognition.onend = () => voiceBtn.classList.remove('pulse-red');
+
+            voiceBtn.onclick = () => {
+                recognition.start();
+            };
+        }
+
+        // 5. Camera & Screen (Mock functionality)
+        let stream = null;
+        async function toggleCamera() {
+            const v = document.getElementById('camera-preview');
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                stream = null; v.style.display = 'none';
+            } else {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                v.srcObject = stream; v.style.display = 'block';
+            }
+        }
+
+        async function startScreenShare() {
+            await navigator.mediaDevices.getDisplayMedia({ video: true });
+            alert("AI এখন আপনার স্ক্রিন দেখতে পাচ্ছে।");
+        }
+
+        // Listeners
+        sendBtn.addEventListener('click', handleSendMessage);
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+            }
+        });
+
+        // Auto-resize textarea
+        userInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+    </script>
+</body>
+</html>
